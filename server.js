@@ -257,6 +257,43 @@ app.post("/api/teach", (req, res) => {
     },
   );
 });
+// ==========================================
+// 🌟 接口 3.5：教七实一个新词（先给她砖，再教她砌墙）
+// ==========================================
+app.post("/api/teach/word", (req, res) => {
+  const word = (req.body.word || "").trim();
+
+  // 只收 2~4 个汉字：她的切词器一次最多看 4 个字
+  if (!/^[\u4e00-\u9fa5]{2,4}$/.test(word)) {
+    return res.status(400).json({
+      success: false,
+      message: "只能教她 2~4 个汉字的新词",
+    });
+  }
+
+  // 词典里有，就不用再写一遍
+  if (loadedDictionary.has(word)) {
+    return res.json({ success: true, message: `「${word}」她早就会了` });
+  }
+
+  // 先落库，成功了再改内存
+  db.query(
+    "INSERT IGNORE INTO nanami_dictionary (word) VALUES (?)",
+    [word],
+    (err) => {
+      if (err) {
+        console.error("教新词失败", err);
+        return res.status(500).json({ success: false });
+      }
+
+      loadedDictionary.add(word);
+      if (!semanticNetwork[word]) semanticNetwork[word] = {};
+
+      console.log(`📚 七实学会了新词：${word}`);
+      res.json({ success: true, message: `七实把「${word}」写进了词典` });
+    },
+  );
+});
 
 // ==========================================
 // 🌟 接口 4：七实的心智引擎 4.0（具备自我认知）
@@ -276,7 +313,8 @@ app.post("/api/chat", async (req, res) => {
   // 1. 名字绑定
   const nameRegex =
     /(?:你叫|你的名字是|以后你就叫)([a-zA-Z0-9\u4e00-\u9fa5]{1,10})/;
-  const nameMatch = msg.match(nameRegex);
+  const isQuestion = /[？?]|什么|谁|吗|呢|啥/.test(msg);
+  const nameMatch = isQuestion ? null : msg.match(nameRegex);
 
   if (nameMatch) {
     const newName = nameMatch[1];
