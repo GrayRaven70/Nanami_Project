@@ -306,7 +306,10 @@
                     wallFear: nanami.weights.wallFear,
                     loveSeeking: nanami.weights.loveSeeking,
                     // 🌟 加上这一行：把最近3条聊天记录（如果有的话）传过去
-                    recentHistory: chatHistory.innerText.split('\n').slice(-3) 
+                    recentHistory: chatHistory.innerText
+                        .split('\n')
+                        .filter(line => line.startsWith('你：') || line.startsWith('七实：'))
+                        .slice(-4)
                 })
             })
             .then(res => res.json())

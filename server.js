@@ -1,4 +1,6 @@
 // server.js - 七实的中枢神经与心智引擎
+
+//引入工具
 const express = require("express"); //引入Express框架，是一个简洁而灵活的Node.js Web应用框架
 const mysql = require("mysql2");  //引入MySQL2库，用于连接和操作MySQL数据库
 const cors = require("cors"); //引入CORS中间件，允许跨域请求
@@ -31,12 +33,12 @@ function getSimilarity(str1, str2) {
   return 1 - matrix[len1][len2] / Math.max(len1, len2);
 }
 
-const app = express();
-app.use(cors());
-app.use(express.json());
-app.use(express.static("public"));
+const app = express(); //创造一个Express应用实例
+app.use(cors());//开跨域，让前端能够访问后端
+app.use(express.json());//解析JSON请求体
+app.use(express.static("public"));//提供静态文件服务，允许访问public目录下的文件
 
-// 连接七实的 MySQL 记忆库
+// 连接七实的MySQL记忆库，这是小七实的大脑哦
 const db = mysql.createConnection({
   host: "localhost",
   port: 3366,
@@ -97,7 +99,7 @@ function learnText(text) {
     }
   }
 
-  // 打印出来看看她是怎么切词的（方便你调试）
+  // 打印出来看看她是怎么切词的（方便我们调试）
   console.log(`✂️ 七实将句子切分为：`, finalWords);
 
 // 建立语义连线
@@ -126,7 +128,6 @@ function learnText(text) {
         break;
       }
     }
-
     if (!foundWord) return null;
 
     // 2. 开始多步游走（接龙）
@@ -139,7 +140,7 @@ function learnText(text) {
       let relatedWords = semanticNetwork[currentWord];
       if (!relatedWords) break;
 
-      // 用之前的“抽奖箱”逻辑，根据权重抽下一个词
+      // 用“抽奖箱”逻辑，根据权重抽下一个词
       let pool = [];
       for (let rw in relatedWords) {
         // 🌟 如果这个词刚才已经说过了，就不放进抽奖箱，防止啰嗦
@@ -149,7 +150,6 @@ function learnText(text) {
           }
         }
       }
-
       // 如果抽奖箱空了（说明没词可接了），就停下来
       if (pool.length === 0) break;
 
@@ -225,19 +225,17 @@ app.post("/api/nanami", (req, res) => {
 });
 
 // ==========================================
-// 🌟 接口 3：教七实说话（之前缺失的通道！）
+// 🌟 接口 3：教七实说话
 // ==========================================
 app.post("/api/teach", (req, res) => {
   const { text } = req.body;
   if (!text) return res.status(400).json({ success: false });
-
   // 🌟 肥鱼修复：教说话的时候，也要判断是不是在教名字
   const nameRegex =
     /(?:你叫|你的名字是|以后你就叫)([a-zA-Z0-9\u4e00-\u9fa5]{1,10})/;
   const isQuestion =
     text.includes("什么") || text.includes("谁") || text.includes("？");
-  const nameMatch = !isQuestion ? text.match(nameRegex) : null;
-
+  const nameMatch = !isQuestion ? text.match(nameRegex) : null; //是问句的话不认作改名字
   if (nameMatch) {
     const newName = nameMatch[1];
     herMemoryName = newName; // 更新内存
@@ -257,6 +255,7 @@ app.post("/api/teach", (req, res) => {
     },
   );
 });
+
 // ==========================================
 // 🌟 接口 3.5：教七实一个新词（先给她砖，再教她砌墙）
 // ==========================================
@@ -299,14 +298,23 @@ app.post("/api/teach/word", (req, res) => {
 // 🌟 接口 4：七实的心智引擎 4.0（具备自我认知）
 // ==========================================
 app.post("/api/chat", async (req, res) => {
-  const { message, energy, affection, wallFear, loveSeeking } = req.body;
+  const { message, energy, affection, wallFear, loveSeeking, recentHistory } =
+    req.body;
   const msg = message.trim();
 
   // 🌟 赛博脑电图开始
   //console.log(`\n========== 收到消息 ==========`);
-  //console.log(`[你的输入]: ${msg}`);
+  console.log(`[你的输入]: ${msg}`);
   //console.log(`[七实脑海里的词库]:`, Object.keys(semanticNetwork));
   // 🌟 赛博脑电图结束
+
+  // 🌟 把前端传来的历史拼成一段"上下文文本"
+  // 前端传的是最近3行的数组，形如 ["你：xxx", "七实：yyy", ...]
+  const historyText = Array.isArray(recentHistory)
+    ? recentHistory.join("")
+    : "";
+  // 把"你：""七实："这些标签去掉，只留内容，避免污染她的词网
+  const historyClean = historyText.replace(/(你|七实)：/g, "");
 
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
@@ -336,6 +344,7 @@ app.post("/api/chat", async (req, res) => {
   // 她脑海里的标准问题：
   const standardQuestions = ["你是谁", "你叫什么", "你的名字"];
 
+
   // 把你发的话，和标准问题逐一对比相似度
   let isAskingName = false;
   for (let q of standardQuestions) {
@@ -359,19 +368,29 @@ app.post("/api/chat", async (req, res) => {
       results && results[0] && results[0].name ? results[0].name : "七实";
 
     if (msg.includes(herName)) {
-      return res.json({ reply: `（轮子转了转）！你在叫我吗？我在！` });
+      const nameReplies = [
+        `（歪头）${herName}…… 是我。`,
+        `（轮子转了转）${herName}…… 你叫我？`,
+        `（盯着你看）${herName}…… 我知道。`,
+      ];
+      return res.json({ reply: pick(nameReplies) });
     }
 
-    let reply = generateReplyFromMemory(msg); // 调用接龙引擎
-
-    if (!reply) {
-      let mood = energy < 20 ? "tired" : wallFear > 3 ? "scared" : "bored";
-      const acts = ["（歪头）", "叽...", "（轮子转了转）"];
-      reply = pick(acts) + "（似乎没听懂，但还是盯着你看）";
+    // 🌟 对话三段式：认识就短回，不认识就说不懂
+    let knownWord = null;
+    for (let w of Object.keys(semanticNetwork)) {
+      if (msg.includes(w)) {
+        knownWord = w;
+        break;
+      }
     }
 
-    res.json({ reply: reply });
-  });
+    if (knownWord) {
+      return res.json({ reply: `（歪头）${knownWord}... 我知道。` });
+    } else {
+      return res.json({ reply: `（歪头）${msg}... 我不懂。` });
+    }
+  });;
 });
 
 app.listen(3000, () => {
